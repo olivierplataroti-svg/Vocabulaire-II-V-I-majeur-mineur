@@ -1,5 +1,8 @@
 (function(g){'use strict';
 const VC=g.VisualCore, E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Bravura gClef (U+E050), Steinberg, SIL OFL 1.1; see vendor/Bravura-LICENSE.txt.
+// Font coordinates: 250 units per staff space, origin on the G line.
+const TREBLE_CLEF=new Path2D("M376 415C374 427 376 428 382 434C398 449 419 470 438 491C522 583 572 702 572 815C572 902 548 988 507 1048C492 1070 466 1098 455 1098C441 1098 410 1072 390 1050C316 968 292 843 292 739C292 681 299 616 306 575C308 563 309 561 297 551C233 498 164 437 112 373C43 287 0 194 0 87C0 -87 119 -252 364 -252C387 -252 413 -250 433 -246C444 -244 446 -243 448 -255C460 -322 475 -409 475 -456C475 -604 375 -622 316 -622C262 -622 236 -606 236 -593C236 -586 245 -583 268 -576C299 -567 335 -540 335 -482C335 -427 300 -380 239 -380C172 -380 132 -433 132 -495C132 -560 171 -658 322 -658C389 -658 519 -628 519 -458C519 -401 501 -306 490 -244C488 -232 489 -233 503 -227C604 -187 671 -102 671 11C671 139 577 252 430 252C404 252 404 252 401 270ZM470 943C503 943 530 916 530 861C530 792 497 728 419 650C403 634 379 611 356 591C349 585 345 586 343 599C339 625 337 659 337 691C337 847 409 943 470 943ZM361 262C364 243 364 244 346 238C258 208 201 129 201 44C201 -46 248 -110 316 -133C324 -136 336 -139 343 -139C351 -139 355 -134 355 -128C355 -121 347 -118 340 -115C298 -97 268 -54 268 -8C268 49 307 92 368 109C384 113 386 112 388 101L438 -197C440 -208 439 -208 424 -211C408 -214 388 -216 368 -216C193 -216 80 -119 80 20C80 79 90 158 173 252C233 319 279 356 326 394C336 402 338 401 340 390ZM430 103C428 115 429 118 441 117C522 110 589 42 589 -46C589 -109 551 -160 495 -188C483 -194 481 -194 479 -182Z");
 let dbPromise;
 function db(){return dbPromise??=(new Promise((resolve,reject)=>{
   const r=indexedDB.open('vocabulaire-visuals-v1',1);
@@ -47,7 +50,11 @@ function draw(canvas,v){
   const start=28,end=1170,top=118,gap=24,first=140,bar=(end-first)/4;
   for(let i=0;i<5;i++){c.beginPath();c.moveTo(start,top+i*gap);c.lineTo(end,top+i*gap);c.stroke();}
   c.lineWidth=2;for(let i=0;i<=4;i++){const x=i?first+i*bar:start;c.beginPath();c.moveTo(x,top);c.lineTo(x,top+4*gap);c.stroke();}
-  c.fillStyle='#222';c.font='68px Georgia, serif';c.fillText('𝄞',40,202);c.font='bold 34px Georgia, serif';c.fillText(v.meter[0],100,160);c.fillText('4',100,197);
+  c.fillStyle='#222';
+  // The G-clef curl encloses the second line from the bottom in both metres.
+  // A fixed outline avoids platform-dependent Unicode fallback size and baseline.
+  c.save();c.translate(34,top+3*gap);c.scale(gap/250,-gap/250);c.fill(TREBLE_CLEF);c.restore();
+  c.font='bold 34px Georgia, serif';c.fillText(v.meter[0],110,160);c.fillText('4',110,197);
   c.font='18px sans-serif';c.fillStyle='#777';for(let i=0;i<4;i++)c.fillText(String(i+1),first+i*bar+12,88);
   c.strokeStyle='#34263e';c.fillStyle='#34263e';c.lineWidth=2.8;c.lineCap='round';c.lineJoin='round';
   for(const stroke of v.strokes){if(stroke.length===1){c.beginPath();c.arc(stroke[0][0],stroke[0][1],1.4,0,Math.PI*2);c.fill();continue;}c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
