@@ -1,4 +1,5 @@
 (function(g){'use strict';
+const N=g.NotationCore||(typeof require!=='undefined'?require('./notation-core.js'):null);
 const MAX_VISUALS=12, MAX_POINTS=18000;
 const idOK=v=>typeof v==='string'&&/^[\w-]{1,160}$/.test(v);
 function validate(visuals){
@@ -19,6 +20,7 @@ function validate(visuals){
         for(const p of stroke)if(!Array.isArray(p)||p.length!==2||p.some((x,i)=>!Number.isFinite(x)||x<0||x>(i?360:1200)))throw Error('Point de portée invalide.');
       }
       if(n>MAX_POINTS)throw Error('Cette portée contient trop de tracés. Ajouter une autre portée.');
+      N.validate(v);
     }else throw Error('Type de support visuel inconnu.');
   }
 }

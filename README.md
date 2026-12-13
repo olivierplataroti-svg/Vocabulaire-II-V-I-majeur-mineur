@@ -10,7 +10,7 @@ Une fiche regroupe un nom, des catégories et des liens Drive vers des PDF, imag
 
 Les tonalités et étapes sont choisies par l’utilisateur. Favoris, dates de reprise, états de travail et archives permettent de retrouver les fiches. Une séance peut associer plusieurs licks : elle conserve un seul identifiant et une seule durée dans les totaux et dans le journal. Les séances de méthode et de vocabulaire personnel se filtrent séparément. La progression des 26 modules reste indépendante.
 
-Une variation de la méthode peut être conservée dans Mes licks, avec sa photo ou sa portée manuscrite. Les séances à l’étape Varier acceptent aussi ces supports, affichés directement dans le journal. Les sauvegardes JSON intègrent les images et les tracés ; voir [le guide des variations](VARIATIONS.md). L’import des sauvegardes conserve les enregistrements les plus récents et ne double pas les séances. Les sauvegardes antérieures restent compatibles.
+Une variation de la méthode peut être conservée dans Mes licks, avec sa photo ou sa portée avec notes et tracés. Les séances à l’étape Varier acceptent aussi ces supports, affichés directement dans le journal. Une palette permet de placer des notes, silences, triolets, altérations et liaisons au stylet. Les sauvegardes JSON intègrent les images, les notes, les liaisons et les tracés ; voir [le guide des variations](VARIATIONS.md). L’import des sauvegardes conserve les enregistrements les plus récents et ne double pas les séances. Les sauvegardes antérieures restent compatibles.
 
 ## Durées réelles des séances
 

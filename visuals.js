@@ -44,7 +44,7 @@ async function photo(file){
     return {id:crypto.randomUUID(),kind:'image',name:file.name.slice(0,200)||'Ma variation',assetId:id};
   }finally{URL.revokeObjectURL(url);}
 }
-function draw(canvas,v){
+function draw(canvas,v,editor={}){
   const c=canvas.getContext('2d');canvas.width=1200;canvas.height=360;
   c.fillStyle='#fff';c.fillRect(0,0,1200,360);c.strokeStyle='#777';c.lineWidth=1;
   const start=28,end=1170,top=118,gap=24,first=140,bar=(end-first)/4;
@@ -58,6 +58,7 @@ function draw(canvas,v){
   c.font='18px sans-serif';c.fillStyle='#777';for(let i=0;i<4;i++)c.fillText(String(i+1),first+i*bar+12,88);
   c.strokeStyle='#34263e';c.fillStyle='#34263e';c.lineWidth=2.8;c.lineCap='round';c.lineJoin='round';
   for(const stroke of v.strokes){if(stroke.length===1){c.beginPath();c.arc(stroke[0][0],stroke[0][1],1.4,0,Math.PI*2);c.fill();continue;}c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
+  g.NotationRender.draw(c,v,editor);
 }
 function preview(visuals=[],expandable=true){VC.validate(visuals);return visuals.length?`<div class="visual-gallery">${visuals.map(v=>`<figure class="visual-preview"><figcaption>${E(v.name)}${v.kind==='staff'?' · 4 mesures · '+v.meter:''}</figcaption>${v.kind==='image'?`<img data-visual-image="${v.assetId}" alt="${E(v.name)}" loading="lazy">`:`<canvas data-visual-staff="${E(JSON.stringify(v))}" role="img" aria-label="${E(v.name)}"></canvas>`}${expandable?`<button type="button" class="button ghost compact visual-enlarge" data-visual-open="${E(JSON.stringify(v))}">Agrandir la partition</button>`:''}</figure>`).join('')}</div>`:'';}
 async function hydrate(root=document){
@@ -69,23 +70,12 @@ async function hydrate(root=document){
 function mount(form,visuals=[]){
   const host=form.querySelector('[data-visual-editor]');if(!host)return;
   let items=JSON.parse(JSON.stringify(visuals)),busy=false,pending=false;
+  const notationStates=new Map(),notationControllers=new Map();
   const notify=msg=>{host.querySelector('[data-visual-message]').textContent=msg;};
   function canAdd(){if(items.length>=VC.MAX_VISUALS){notify('Maximum 12 photos ou portées par fiche.');return false;}return true;}
   function render(){
-    host.innerHTML=`<h3>Ma variation en partition</h3><p class="hint">Ajoute une photo, ou écris à main levée au doigt, au stylet ou à la souris. Quatre mesures au choix en 4/4 ou en 3/4.</p><div class="actions"><button type="button" class="button secondary compact" data-visual-action="photo">Importer une photo</button><button type="button" class="button secondary compact" data-visual-action="4/4">+ Portée 4/4</button><button type="button" class="button secondary compact" data-visual-action="3/4">+ Portée 3/4</button></div><input type="file" accept="image/*" data-visual-file hidden><p class="hint" role="status" data-visual-message></p><div class="visual-items">${items.map((v,i)=>`<section class="visual-item" data-visual-index="${i}"><label>Nom du support<input data-visual-name value="${E(v.name)}" maxlength="200" aria-label="Nom du support ${i+1}"></label>${v.kind==='staff'?`<div class="visual-tools"><label>Mesure<select data-visual-meter><option ${v.meter==='4/4'?'selected':''}>4/4</option><option ${v.meter==='3/4'?'selected':''}>3/4</option></select></label><button type="button" class="button secondary compact" data-visual-action="undo">Annuler le dernier trait</button><button type="button" class="button ghost compact" data-visual-action="clear">Effacer les tracés</button></div><div class="visual-canvas-scroll"><canvas class="visual-canvas" aria-label="Écrire la variation sur quatre mesures" role="img"></canvas></div>`:`<img data-visual-image="${v.assetId}" alt="${E(v.name)}">`}<button type="button" class="button danger compact" data-visual-action="remove">Retirer ce support</button></section>`).join('')}</div><p class="hint">Enregistre la séance ou la variation pour conserver ces supports. Ils sont inclus dans « Exporter ma sauvegarde ».</p>`;
-    items.forEach((v,i)=>{if(v.kind==='staff')bindCanvas(host.querySelector(`[data-visual-index="${i}"] canvas`),v);});hydrate(host);
-  }
-  function bindCanvas(canvas,v){
-    draw(canvas,v);let pointer=null,stroke;
-    const point=e=>{const r=canvas.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(1200,(e.clientX-r.left)*1200/r.width))*10)/10,Math.round(Math.max(0,Math.min(360,(e.clientY-r.top)*360/r.height))*10)/10];};
-    canvas.onpointerdown=e=>{
-      if(pointer!==null||e.button>0)return;
-      if(v.strokes.length>=2000||v.strokes.reduce((n,s)=>n+s.length,0)>=VC.MAX_POINTS){notify('Portée pleine. Ajoute une autre portée.');return;}
-      e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);stroke=[point(e)];v.strokes.push(stroke);pending=true;draw(canvas,v);
-    };
-    canvas.onpointermove=e=>{if(e.pointerId!==pointer)return;e.preventDefault();const p=point(e),last=stroke.at(-1);if(Math.hypot(p[0]-last[0],p[1]-last[1])<1.2)return;if(v.strokes.reduce((n,s)=>n+s.length,0)>=VC.MAX_POINTS)return;stroke.push(p);draw(canvas,v);};
-    const end=e=>{if(e.pointerId===pointer){pointer=null;stroke=null;pending=false;}};
-    canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;
+    host.innerHTML=`<h3>Ma variation en partition</h3><p class="hint">Ajoute une photo, ou place des notes et silences au stylet. Quatre mesures en 4/4 ou 3/4 ; l’écriture libre reste disponible.</p><div class="actions"><button type="button" class="button secondary compact" data-visual-action="photo">Importer une photo</button><button type="button" class="button secondary compact" data-visual-action="4/4">+ Portée 4/4</button><button type="button" class="button secondary compact" data-visual-action="3/4">+ Portée 3/4</button></div><input type="file" accept="image/*" data-visual-file hidden><p class="hint" role="status" data-visual-message></p><div class="visual-items">${items.map((v,i)=>`<section class="visual-item" data-visual-index="${i}"><label>Nom du support<input data-visual-name value="${E(v.name)}" maxlength="200" aria-label="Nom du support ${i+1}"></label>${v.kind==='staff'?`<div class="visual-tools"><label>Mesure<select data-visual-meter><option ${v.meter==='4/4'?'selected':''}>4/4</option><option ${v.meter==='3/4'?'selected':''}>3/4</option></select></label><button type="button" class="button secondary compact" data-visual-action="undo">Annuler la dernière action</button><button type="button" class="button ghost compact" data-visual-action="clear">Effacer la portée</button></div><div data-notation-ui></div><div class="visual-canvas-scroll"><canvas class="visual-canvas" aria-label="Placer ou modifier les notes sur quatre mesures" role="img"></canvas></div>`:`<img data-visual-image="${v.assetId}" alt="${E(v.name)}">`}<button type="button" class="button danger compact" data-visual-action="remove">Retirer ce support</button></section>`).join('')}</div><p class="hint">Enregistre la séance ou la variation pour conserver ces supports. Ils sont inclus dans « Exporter ma sauvegarde ».</p>`;
+    items.forEach((v,i)=>{if(v.kind==='staff'){const entry=host.querySelector(`[data-visual-index="${i}"]`);if(!notationStates.has(v.id))notationStates.set(v.id,g.NotationUI.state());notationControllers.set(v.id,g.NotationUI.bind(entry,v,notationStates.get(v.id),{draw:editor=>draw(entry.querySelector('canvas'),v,editor),message:notify,pending:value=>{pending=value;}}));}});hydrate(host);
   }
   host.onclick=async e=>{
     const b=e.target.closest('[data-visual-action]');if(!b)return;e.preventDefault();e.stopPropagation();if(busy)return;
@@ -93,12 +83,12 @@ function mount(form,visuals=[]){
     if(action==='photo'){if(canAdd())host.querySelector('[data-visual-file]').click();return;}
     if(['4/4','3/4'].includes(action)){if(canAdd()){items.push({id:crypto.randomUUID(),kind:'staff',name:'Ma variation',meter:action,strokes:[]});render();}return;}
     if(action==='remove'){items.splice(i,1);render();}
-    if(action==='undo'){v.strokes.pop();draw(b.closest('.visual-item').querySelector('canvas'),v);}
-    if(action==='clear'&&confirm('Effacer tous les tracés de cette portée ?')){v.strokes=[];draw(b.closest('.visual-item').querySelector('canvas'),v);}
+    if(action==='undo')notationControllers.get(v.id).undo();
+    if(action==='clear'&&confirm('Effacer les notes, liaisons et tracés de cette portée ?'))notationControllers.get(v.id).clear();
   };
   host.oninput=e=>{if(e.target.matches('[data-visual-name]'))items[Number(e.target.closest('[data-visual-index]').dataset.visualIndex)].name=e.target.value;};
   host.onchange=async e=>{
-    if(e.target.matches('[data-visual-meter]')){const i=Number(e.target.closest('[data-visual-index]').dataset.visualIndex);items[i].meter=e.target.value;draw(e.target.closest('.visual-item').querySelector('canvas'),items[i]);}
+    if(e.target.matches('[data-visual-meter]')){const i=Number(e.target.closest('[data-visual-index]').dataset.visualIndex);notationControllers.get(items[i].id).setMeter(e.target.value);}
     if(e.target.matches('[data-visual-file]')){
       const file=e.target.files?.[0];if(!file)return;busy=true;notify('Enregistrement de la photo…');
       try{items.push(await photo(file));render();notify('Photo prête. Enregistre le formulaire pour la conserver.');}catch(x){notify(x.message);}finally{busy=false;}

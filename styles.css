@@ -22,3 +22,13 @@ html[data-theme=dark] .sidebar{background:linear-gradient(165deg,#35223e,#49304f
 @media(max-width:600px){.visual-editor{padding:12px}.visual-item{padding:10px}.visual-tools{align-items:stretch}.visual-tools .button{flex:1}.visual-canvas-scroll{max-width:100%}}
 
 .visual-enlarge{margin-top:10px}
+.notation-modes,.notation-options{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
+.notation-modes>label,.notation-options>label:not(.check){font-size:.85rem;color:var(--muted)}
+.notation-modes select,.notation-options select{display:block;min-width:160px;margin-top:4px}
+.notation-durations{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch}
+.notation-durations button{gap:5px;min-height:44px}.notation-durations svg{width:18px;height:30px;fill:currentColor;overflow:visible}
+.notation-durations .chosen{background:#805190;color:#fff;border-color:#805190}
+.notation-options .check{min-height:44px}.notation-counts{display:flex;flex-wrap:wrap;gap:8px;font-size:.75rem;color:var(--muted);margin:8px 0}
+.notation-counts span{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.notation-help{min-height:2em}.visual-item:has([data-not-mode]:focus-within){outline:1px solid var(--line)}
+@media(max-width:600px){.notation-durations button{flex:1}.notation-modes>label{width:100%}.notation-modes select{width:100%}}
