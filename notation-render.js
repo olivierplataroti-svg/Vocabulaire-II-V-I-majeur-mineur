@@ -2,6 +2,16 @@
 const N=g.NotationCore,G=Object.fromEntries(Object.entries(g.NotationGlyphs).map(([k,p])=>[k,new Path2D(p)]));
 function glyph(c,name,x,y,scale=.08){c.save();c.translate(x,y);c.scale(scale,-scale);c.fill(G[name]);c.restore();}
 function icon(name,duration){return `<svg viewBox="-60 -950 850 1300" aria-hidden="true"><g transform="scale(1,-1)"><path d="${g.NotationGlyphs[name]}"/>${duration&&duration!=='whole'?'<path d="M280 0V800" fill="none" stroke="currentColor" stroke-width="24"/>':''}${duration==='eighth'?`<path transform="translate(280 800)" d="${g.NotationGlyphs.flagUp}"/>`:''}</g></svg>`;}
+function drawMeter(c,meter,{x=126,top=118,gap=24}={}){
+  // SMuFL time-signature digits each span two staff spaces, centred above
+  // and below the middle staff line. No slash is used in engraved notation.
+  const scale=gap/250;
+  c.save();c.fillStyle='#222';
+  const numerator=meter==='3/4'?'time3':'time4';
+  glyph(c,numerator,x-(numerator==='time3'?210.5:235)*scale,top+gap,scale);
+  glyph(c,'time4',x-235*scale,top+3*gap,scale);
+  c.restore();
+}
 function draw(c,v,ui={}){
   const all=(v.events||[]).slice().sort((a,b)=>N.absolute(a,v)-N.absolute(b,v)),positions=new Map(all.map(e=>[e.id,N.position(e,v)]));
   const scalings=new Map();
@@ -81,5 +91,5 @@ function draw(c,v,ui={}){
   }
   c.restore();
 }
-g.NotationRender={draw,icon};
+g.NotationRender={draw,drawMeter,icon};
 })(window);

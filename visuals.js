@@ -56,7 +56,7 @@ function draw(canvas,v,editor={}){
   // The G-clef curl encloses the second line from the bottom in both metres.
   // A fixed outline avoids platform-dependent Unicode fallback size and baseline.
   c.save();c.translate(34,top+3*gap);c.scale(gap/250,-gap/250);c.fill(TREBLE_CLEF);c.restore();
-  c.font='bold 34px Georgia, serif';c.fillText(v.meter[0],110,160);c.fillText('4',110,197);
+  g.NotationRender.drawMeter(c,v.meter,{x:126,top,gap});
   c.font='18px sans-serif';c.fillStyle='#777';for(let i=0;i<4;i++)c.fillText(String(i+1),first+i*bar+12,88);
   c.strokeStyle='#34263e';c.fillStyle='#34263e';c.lineWidth=2.8;c.lineCap='round';c.lineJoin='round';
   for(const stroke of v.strokes){if(stroke.length===1){c.beginPath();c.arc(g0.displayX(stroke[0][0],v),stroke[0][1],1.4,0,Math.PI*2);c.fill();continue;}c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(g0.displayX(x,v),y):c.moveTo(g0.displayX(x,v),y));c.stroke();}
