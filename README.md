@@ -10,7 +10,7 @@ Une fiche regroupe un nom, des catégories et des liens Drive vers des PDF, imag
 
 Les tonalités et étapes sont choisies par l’utilisateur. Favoris, dates de reprise, états de travail et archives permettent de retrouver les fiches. Une séance peut associer plusieurs licks : elle conserve un seul identifiant et une seule durée dans les totaux et dans le journal. Les séances de méthode et de vocabulaire personnel se filtrent séparément. La progression des 26 modules reste indépendante.
 
-Une variation de la méthode peut être conservée dans Mes licks. L’import des sauvegardes conserve les enregistrements les plus récents et ne double pas les séances. Les sauvegardes antérieures restent compatibles.
+Une variation de la méthode peut être conservée dans Mes licks, avec sa photo ou sa portée manuscrite. Les séances à l’étape Varier acceptent aussi ces supports, affichés directement dans le journal. Les sauvegardes JSON intègrent les images et les tracés ; voir [le guide des variations](VARIATIONS.md). L’import des sauvegardes conserve les enregistrements les plus récents et ne double pas les séances. Les sauvegardes antérieures restent compatibles.
 
 ## Durées réelles des séances
 
@@ -28,4 +28,4 @@ Les documents s’ouvrent directement dans Drive avec le compte Google autorisé
 
 La version Sites sert `dist/`. Pour GitHub Pages, les fichiers publics sont à la racine : Settings > Pages > Deploy from a branch > `main` > `/ (root)`.
 
-Aucun paquet ni compilation nécessaire. Vérifier avec `node --test tests/core.test.cjs tests/licks.test.cjs tests/practice-time.test.cjs` et `node --check app.js`. Les audits du catalogue privé sont ignorés lorsque ce fichier n’est pas présent dans le dépôt public.
+Aucun paquet ni compilation nécessaire. Vérifier avec `node --test tests/*.test.cjs` et `node --check app.js`. Les audits du catalogue privé sont ignorés lorsque ce fichier n’est pas présent dans le dépôt public.

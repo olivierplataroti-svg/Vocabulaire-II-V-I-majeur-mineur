@@ -1,0 +1,112 @@
+(function(g){'use strict';
+const VC=g.VisualCore, E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let dbPromise;
+function db(){return dbPromise??=(new Promise((resolve,reject)=>{
+  const r=indexedDB.open('vocabulaire-visuals-v1',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('images');
+  r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(Error('Les photos ne peuvent pas être enregistrées dans ce navigateur.'));
+})).catch(e=>{dbPromise=null;throw e;});}
+async function get(id){const d=await db();return new Promise((resolve,reject)=>{const r=d.transaction('images').objectStore('images').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function putAll(assets){
+  const entries=Object.entries(assets);if(!entries.length)return;
+  const d=await db();return new Promise((resolve,reject)=>{
+    const tx=d.transaction('images','readwrite');
+    for(const [id,a] of entries)tx.objectStore('images').put(a,id);
+    tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(Error('Photos non enregistrées : vérifier l’espace disponible.'));
+  });
+}
+async function hash(data){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function prepareAssets(state){
+  const assets=VC.validateAssets(state.visualAssets||{});
+  for(const [id,a]of Object.entries(assets))if(await hash(a.dataUrl)!==id)throw Error('Une photo de la sauvegarde est corrompue.');
+  for(const id of VC.assetIds(state))if(!assets[id]&&!await get(id))throw Error('Une photo manque dans cette sauvegarde.');
+  return assets;
+}
+async function exportAssets(state){
+  const out={};
+  for(const id of VC.assetIds(state)){const a=await get(id);if(!a)throw Error('Une photo manque. Réimporte-la avant de sauvegarder.');out[id]=a;}
+  return out;
+}
+async function photo(file){
+  if(file.size>25*1024*1024)throw Error('Photo trop volumineuse : maximum 25 Mo.');
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Photo non lisible. Essaie une image JPEG ou PNG.'));img.src=url;});
+    const scale=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    let dataUrl=canvas.toDataURL('image/jpeg',.88);
+    if(dataUrl.length>3*1024*1024)dataUrl=canvas.toDataURL('image/jpeg',.65);
+    const id=await hash(dataUrl),a={dataUrl};VC.validateAssets({[id]:a});await putAll({[id]:a});
+    return {id:crypto.randomUUID(),kind:'image',name:file.name.slice(0,200)||'Ma variation',assetId:id};
+  }finally{URL.revokeObjectURL(url);}
+}
+function draw(canvas,v){
+  const c=canvas.getContext('2d');canvas.width=1200;canvas.height=360;
+  c.fillStyle='#fff';c.fillRect(0,0,1200,360);c.strokeStyle='#777';c.lineWidth=1;
+  const start=28,end=1170,top=118,gap=24,first=140,bar=(end-first)/4;
+  for(let i=0;i<5;i++){c.beginPath();c.moveTo(start,top+i*gap);c.lineTo(end,top+i*gap);c.stroke();}
+  c.lineWidth=2;for(let i=0;i<=4;i++){const x=i?first+i*bar:start;c.beginPath();c.moveTo(x,top);c.lineTo(x,top+4*gap);c.stroke();}
+  c.fillStyle='#222';c.font='68px Georgia, serif';c.fillText('𝄞',40,202);c.font='bold 34px Georgia, serif';c.fillText(v.meter[0],100,160);c.fillText('4',100,197);
+  c.font='18px sans-serif';c.fillStyle='#777';for(let i=0;i<4;i++)c.fillText(String(i+1),first+i*bar+12,88);
+  c.strokeStyle='#34263e';c.fillStyle='#34263e';c.lineWidth=2.8;c.lineCap='round';c.lineJoin='round';
+  for(const stroke of v.strokes){if(stroke.length===1){c.beginPath();c.arc(stroke[0][0],stroke[0][1],1.4,0,Math.PI*2);c.fill();continue;}c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
+}
+function preview(visuals=[],expandable=true){VC.validate(visuals);return visuals.length?`<div class="visual-gallery">${visuals.map(v=>`<figure class="visual-preview"><figcaption>${E(v.name)}${v.kind==='staff'?' · 4 mesures · '+v.meter:''}</figcaption>${v.kind==='image'?`<img data-visual-image="${v.assetId}" alt="${E(v.name)}" loading="lazy">`:`<canvas data-visual-staff="${E(JSON.stringify(v))}" role="img" aria-label="${E(v.name)}"></canvas>`}${expandable?`<button type="button" class="button ghost compact visual-enlarge" data-visual-open="${E(JSON.stringify(v))}">Agrandir la partition</button>`:''}</figure>`).join('')}</div>`:'';}
+async function hydrate(root=document){
+  for(const c of root.querySelectorAll('canvas[data-visual-staff]:not([data-painted])')){draw(c,JSON.parse(c.dataset.visualStaff));c.dataset.painted='yes';}
+  for(const img of root.querySelectorAll('img[data-visual-image]:not([data-loading])')){
+    img.dataset.loading='yes';try{const a=await get(img.dataset.visualImage);if(a)img.src=a.dataUrl;else img.alt='Photo absente : réimporte la sauvegarde complète.';}catch{img.alt='Photo indisponible sur cet appareil.';}
+  }
+}
+function mount(form,visuals=[]){
+  const host=form.querySelector('[data-visual-editor]');if(!host)return;
+  let items=JSON.parse(JSON.stringify(visuals)),busy=false,pending=false;
+  const notify=msg=>{host.querySelector('[data-visual-message]').textContent=msg;};
+  function canAdd(){if(items.length>=VC.MAX_VISUALS){notify('Maximum 12 photos ou portées par fiche.');return false;}return true;}
+  function render(){
+    host.innerHTML=`<h3>Ma variation en partition</h3><p class="hint">Ajoute une photo, ou écris à main levée au doigt, au stylet ou à la souris. Quatre mesures au choix en 4/4 ou en 3/4.</p><div class="actions"><button type="button" class="button secondary compact" data-visual-action="photo">Importer une photo</button><button type="button" class="button secondary compact" data-visual-action="4/4">+ Portée 4/4</button><button type="button" class="button secondary compact" data-visual-action="3/4">+ Portée 3/4</button></div><input type="file" accept="image/*" data-visual-file hidden><p class="hint" role="status" data-visual-message></p><div class="visual-items">${items.map((v,i)=>`<section class="visual-item" data-visual-index="${i}"><label>Nom du support<input data-visual-name value="${E(v.name)}" maxlength="200" aria-label="Nom du support ${i+1}"></label>${v.kind==='staff'?`<div class="visual-tools"><label>Mesure<select data-visual-meter><option ${v.meter==='4/4'?'selected':''}>4/4</option><option ${v.meter==='3/4'?'selected':''}>3/4</option></select></label><button type="button" class="button secondary compact" data-visual-action="undo">Annuler le dernier trait</button><button type="button" class="button ghost compact" data-visual-action="clear">Effacer les tracés</button></div><div class="visual-canvas-scroll"><canvas class="visual-canvas" aria-label="Écrire la variation sur quatre mesures" role="img"></canvas></div>`:`<img data-visual-image="${v.assetId}" alt="${E(v.name)}">`}<button type="button" class="button danger compact" data-visual-action="remove">Retirer ce support</button></section>`).join('')}</div><p class="hint">Enregistre la séance ou la variation pour conserver ces supports. Ils sont inclus dans « Exporter ma sauvegarde ».</p>`;
+    items.forEach((v,i)=>{if(v.kind==='staff')bindCanvas(host.querySelector(`[data-visual-index="${i}"] canvas`),v);});hydrate(host);
+  }
+  function bindCanvas(canvas,v){
+    draw(canvas,v);let pointer=null,stroke;
+    const point=e=>{const r=canvas.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(1200,(e.clientX-r.left)*1200/r.width))*10)/10,Math.round(Math.max(0,Math.min(360,(e.clientY-r.top)*360/r.height))*10)/10];};
+    canvas.onpointerdown=e=>{
+      if(pointer!==null||e.button>0)return;
+      if(v.strokes.length>=2000||v.strokes.reduce((n,s)=>n+s.length,0)>=VC.MAX_POINTS){notify('Portée pleine. Ajoute une autre portée.');return;}
+      e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);stroke=[point(e)];v.strokes.push(stroke);pending=true;draw(canvas,v);
+    };
+    canvas.onpointermove=e=>{if(e.pointerId!==pointer)return;e.preventDefault();const p=point(e),last=stroke.at(-1);if(Math.hypot(p[0]-last[0],p[1]-last[1])<1.2)return;if(v.strokes.reduce((n,s)=>n+s.length,0)>=VC.MAX_POINTS)return;stroke.push(p);draw(canvas,v);};
+    const end=e=>{if(e.pointerId===pointer){pointer=null;stroke=null;pending=false;}};
+    canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;
+  }
+  host.onclick=async e=>{
+    const b=e.target.closest('[data-visual-action]');if(!b)return;e.preventDefault();e.stopPropagation();if(busy)return;
+    const action=b.dataset.visualAction,i=Number(b.closest('[data-visual-index]')?.dataset.visualIndex),v=items[i];
+    if(action==='photo'){if(canAdd())host.querySelector('[data-visual-file]').click();return;}
+    if(['4/4','3/4'].includes(action)){if(canAdd()){items.push({id:crypto.randomUUID(),kind:'staff',name:'Ma variation',meter:action,strokes:[]});render();}return;}
+    if(action==='remove'){items.splice(i,1);render();}
+    if(action==='undo'){v.strokes.pop();draw(b.closest('.visual-item').querySelector('canvas'),v);}
+    if(action==='clear'&&confirm('Effacer tous les tracés de cette portée ?')){v.strokes=[];draw(b.closest('.visual-item').querySelector('canvas'),v);}
+  };
+  host.oninput=e=>{if(e.target.matches('[data-visual-name]'))items[Number(e.target.closest('[data-visual-index]').dataset.visualIndex)].name=e.target.value;};
+  host.onchange=async e=>{
+    if(e.target.matches('[data-visual-meter]')){const i=Number(e.target.closest('[data-visual-index]').dataset.visualIndex);items[i].meter=e.target.value;draw(e.target.closest('.visual-item').querySelector('canvas'),items[i]);}
+    if(e.target.matches('[data-visual-file]')){
+      const file=e.target.files?.[0];if(!file)return;busy=true;notify('Enregistrement de la photo…');
+      try{items.push(await photo(file));render();notify('Photo prête. Enregistre le formulaire pour la conserver.');}catch(x){notify(x.message);}finally{busy=false;}
+    }
+  };
+  form._hasVisuals=()=>items.length>0;
+  form._getVisuals=()=>{if(busy||pending)throw Error('Termine l’ajout de la photo ou le tracé avant d’enregistrer.');VC.validate(items);return JSON.parse(JSON.stringify(items));};
+  render();
+}
+function read(form){return form._getVisuals?.()||[];}
+function section(){return '<section class="visual-editor wide" data-visual-editor></section>';}
+function showForStage(form){const el=form.querySelector('[data-visual-editor]'),stage=form.querySelector('[name="stage"]');if(el&&stage)el.hidden=stage.value!=='variation'&&!form._hasVisuals?.();}
+document.addEventListener('change',e=>{if(e.target.matches('form [name="stage"]'))showForStage(e.target.form);});
+new MutationObserver(()=>{hydrate();}).observe(document.body,{childList:true,subtree:true});
+let openViewer;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-visual-open]');if(!b||!openViewer)return;e.preventDefault();const v=JSON.parse(b.dataset.visualOpen);openViewer(E(v.name),'Ta partition personnelle',`<div class="modal-body">${preview([v],false)}</div>`,true);document.querySelector('#modal').classList.add('visual-viewer');});
+g.VariationVisuals={mount,read,section,preview,showForStage,hydrate,draw,exportAssets,prepareAssets,putAll,hash,configure:({modal})=>{openViewer=modal;}};
+})(window);

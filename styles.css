@@ -8,3 +8,17 @@ html[data-theme=dark] .sidebar{background:linear-gradient(165deg,#35223e,#49304f
 .kpis,.lick-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.session-time{padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.session-time .field label{font-size:.875rem}.session-time output{display:block;font-size:1.5rem;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}.session-time .form-grid{margin-top:14px}.session-time-note{font-size:.9rem;font-weight:650;color:var(--teal);margin:0 0 9px}.session-time [hidden]{display:none!important}@media(max-width:1000px){.kpis,.lick-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:450px){.kpis,.lick-kpis{grid-template-columns:1fr 1fr}.session-time{padding:14px}}
 
 .kpi span{font-size:.875rem}
+
+/* Personal variation scores: photographs and a four-bar handwriting sheet. */
+.visual-editor{margin:22px 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--soft);min-width:0}
+.visual-items{display:grid;gap:18px;margin-top:12px}.visual-item{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.visual-item>label{display:block;font-size:.85rem;color:var(--muted)}.visual-item input{width:100%;margin:5px 0 12px}.visual-tools{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.visual-tools label{font-size:.85rem}.visual-tools select{display:block;min-width:80px}.visual-canvas-scroll{overflow:auto;overscroll-behavior:contain;margin:12px 0;border:1px solid #d5c9da;border-radius:8px;background:#fff}
+.visual-canvas{display:block;width:100%;min-width:600px;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.visual-item img,.visual-preview img,.visual-preview canvas{display:block;width:100%;height:auto;border-radius:6px;background:#fff;color:#3b2945}.visual-item img{margin:12px 0}
+.visual-gallery{display:grid;gap:12px;margin:16px 0;min-width:0}.visual-preview{margin:0;padding:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft);min-width:0}
+.visual-preview figcaption{font-size:.82rem;color:var(--muted);margin-bottom:8px;overflow-wrap:anywhere}.record>div{min-width:0}.visual-editor .hint{margin-top:8px}.visual-items:empty{margin:0}
+.modal.visual-viewer,.modal:has([data-visual-editor]){width:min(1040px,calc(100vw - 28px))}
+@media(max-width:600px){.visual-editor{padding:12px}.visual-item{padding:10px}.visual-tools{align-items:stretch}.visual-tools .button{flex:1}.visual-canvas-scroll{max-width:100%}}
+
+.visual-enlarge{margin-top:10px}
