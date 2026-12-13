@@ -45,9 +45,11 @@ async function photo(file){
   }finally{URL.revokeObjectURL(url);}
 }
 function draw(canvas,v,editor={}){
-  const c=canvas.getContext('2d');canvas.width=1200;canvas.height=360;
-  c.fillStyle='#fff';c.fillRect(0,0,1200,360);c.strokeStyle='#777';c.lineWidth=1;
-  const start=28,end=1170,top=118,gap=24,first=140,bar=(end-first)/4;
+  const g0=g.NotationCore,geo=g0.geometry(v),w=g0.width(v),c=canvas.getContext('2d');
+  if(canvas.width!==w)canvas.width=w;if(canvas.height!==360)canvas.height=360;
+  canvas.style.width=(w*.8)+'px';canvas.dataset.scoreWidth=String(w);
+  c.fillStyle='#fff';c.fillRect(0,0,w,360);c.strokeStyle='#777';c.lineWidth=1;
+  const start=28,end=geo.end,top=118,gap=24,first=140,bar=geo.barWidth;
   for(let i=0;i<5;i++){c.beginPath();c.moveTo(start,top+i*gap);c.lineTo(end,top+i*gap);c.stroke();}
   c.lineWidth=2;for(let i=0;i<=4;i++){const x=i?first+i*bar:start;c.beginPath();c.moveTo(x,top);c.lineTo(x,top+4*gap);c.stroke();}
   c.fillStyle='#222';
@@ -57,10 +59,11 @@ function draw(canvas,v,editor={}){
   c.font='bold 34px Georgia, serif';c.fillText(v.meter[0],110,160);c.fillText('4',110,197);
   c.font='18px sans-serif';c.fillStyle='#777';for(let i=0;i<4;i++)c.fillText(String(i+1),first+i*bar+12,88);
   c.strokeStyle='#34263e';c.fillStyle='#34263e';c.lineWidth=2.8;c.lineCap='round';c.lineJoin='round';
-  for(const stroke of v.strokes){if(stroke.length===1){c.beginPath();c.arc(stroke[0][0],stroke[0][1],1.4,0,Math.PI*2);c.fill();continue;}c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
+  for(const stroke of v.strokes){if(stroke.length===1){c.beginPath();c.arc(g0.displayX(stroke[0][0],v),stroke[0][1],1.4,0,Math.PI*2);c.fill();continue;}c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(g0.displayX(x,v),y):c.moveTo(g0.displayX(x,v),y));c.stroke();}
   g.NotationRender.draw(c,v,editor);
 }
-function preview(visuals=[],expandable=true){VC.validate(visuals);return visuals.length?`<div class="visual-gallery">${visuals.map(v=>`<figure class="visual-preview"><figcaption>${E(v.name)}${v.kind==='staff'?' · 4 mesures · '+v.meter:''}</figcaption>${v.kind==='image'?`<img data-visual-image="${v.assetId}" alt="${E(v.name)}" loading="lazy">`:`<canvas data-visual-staff="${E(JSON.stringify(v))}" role="img" aria-label="${E(v.name)}"></canvas>`}${expandable?`<button type="button" class="button ghost compact visual-enlarge" data-visual-open="${E(JSON.stringify(v))}">Agrandir la partition</button>`:''}</figure>`).join('')}</div>`:'';}
+function navigation(){return '<div class="score-navigation" aria-label="Défiler dans la portée"><span>Afficher :</span>'+[0,1,2,3].map(i=>'<button type="button" class="button secondary compact" data-score-measure="'+i+'">Mesure '+(i+1)+'</button>').join('')+'</div>';}
+function preview(visuals=[],expandable=true){VC.validate(visuals);return visuals.length?`<div class="visual-gallery">${visuals.map(v=>`<figure class="visual-preview" data-score-area><figcaption>${E(v.name)}${v.kind==='staff'?' · 4 mesures · '+v.meter:''}</figcaption>${v.kind==='image'?`<img data-visual-image="${v.assetId}" alt="${E(v.name)}" loading="lazy">`:`<div class="visual-canvas-scroll" data-score-scroll><canvas data-visual-staff="${E(JSON.stringify(v))}" role="img" aria-label="${E(v.name)}"></canvas></div>${navigation()}`}${expandable?`<button type="button" class="button ghost compact visual-enlarge" data-visual-open="${E(JSON.stringify(v))}">Agrandir la partition</button>`:''}</figure>`).join('')}</div>`:'';}
 async function hydrate(root=document){
   for(const c of root.querySelectorAll('canvas[data-visual-staff]:not([data-painted])')){draw(c,JSON.parse(c.dataset.visualStaff));c.dataset.painted='yes';}
   for(const img of root.querySelectorAll('img[data-visual-image]:not([data-loading])')){
@@ -74,14 +77,14 @@ function mount(form,visuals=[]){
   const notify=msg=>{host.querySelector('[data-visual-message]').textContent=msg;};
   function canAdd(){if(items.length>=VC.MAX_VISUALS){notify('Maximum 12 photos ou portées par fiche.');return false;}return true;}
   function render(){
-    host.innerHTML=`<h3>Ma variation en partition</h3><p class="hint">Ajoute une photo, ou place des notes et silences au stylet. Quatre mesures en 4/4 ou 3/4 ; l’écriture libre reste disponible.</p><div class="actions"><button type="button" class="button secondary compact" data-visual-action="photo">Importer une photo</button><button type="button" class="button secondary compact" data-visual-action="4/4">+ Portée 4/4</button><button type="button" class="button secondary compact" data-visual-action="3/4">+ Portée 3/4</button></div><input type="file" accept="image/*" data-visual-file hidden><p class="hint" role="status" data-visual-message></p><div class="visual-items">${items.map((v,i)=>`<section class="visual-item" data-visual-index="${i}"><label>Nom du support<input data-visual-name value="${E(v.name)}" maxlength="200" aria-label="Nom du support ${i+1}"></label>${v.kind==='staff'?`<div class="visual-tools"><label>Mesure<select data-visual-meter><option ${v.meter==='4/4'?'selected':''}>4/4</option><option ${v.meter==='3/4'?'selected':''}>3/4</option></select></label><button type="button" class="button secondary compact" data-visual-action="undo">Annuler la dernière action</button><button type="button" class="button ghost compact" data-visual-action="clear">Effacer la portée</button></div><div data-notation-ui></div><div class="visual-canvas-scroll"><canvas class="visual-canvas" aria-label="Placer ou modifier les notes sur quatre mesures" role="img"></canvas></div>`:`<img data-visual-image="${v.assetId}" alt="${E(v.name)}">`}<button type="button" class="button danger compact" data-visual-action="remove">Retirer ce support</button></section>`).join('')}</div><p class="hint">Enregistre la séance ou la variation pour conserver ces supports. Ils sont inclus dans « Exporter ma sauvegarde ».</p>`;
+    host.innerHTML=`<h3>Ma variation en partition</h3><p class="hint">Ajoute une photo, ou place des notes et silences au stylet. Quatre mesures en 4/4 ou 3/4 ; l’écriture libre reste disponible.</p><div class="actions"><button type="button" class="button secondary compact" data-visual-action="photo">Importer une photo</button><button type="button" class="button secondary compact" data-visual-action="4/4">+ Portée 4/4</button><button type="button" class="button secondary compact" data-visual-action="3/4">+ Portée 3/4</button></div><input type="file" accept="image/*" data-visual-file hidden><p class="hint" role="status" data-visual-message></p><div class="visual-items">${items.map((v,i)=>`<section class="visual-item" data-score-area data-visual-index="${i}"><label>Nom du support<input data-visual-name value="${E(v.name)}" maxlength="200" aria-label="Nom du support ${i+1}"></label>${v.kind==='staff'?`<div class="visual-tools"><label>Mesure<select data-visual-meter><option ${v.meter==='4/4'?'selected':''}>4/4</option><option ${v.meter==='3/4'?'selected':''}>3/4</option></select></label><button type="button" class="button secondary compact" data-visual-action="undo">Annuler la dernière action</button><button type="button" class="button ghost compact" data-visual-action="clear">Effacer la portée</button></div><div data-notation-ui></div><div class="visual-canvas-scroll" data-score-scroll><canvas class="visual-canvas" aria-label="Placer ou modifier les notes sur quatre mesures" role="img"></canvas></div>${navigation()}`:`<img data-visual-image="${v.assetId}" alt="${E(v.name)}">`}<button type="button" class="button danger compact" data-visual-action="remove">Retirer ce support</button></section>`).join('')}</div><p class="hint">Enregistre la séance ou la variation pour conserver ces supports. Ils sont inclus dans « Exporter ma sauvegarde ».</p>`;
     items.forEach((v,i)=>{if(v.kind==='staff'){const entry=host.querySelector(`[data-visual-index="${i}"]`);if(!notationStates.has(v.id))notationStates.set(v.id,g.NotationUI.state());notationControllers.set(v.id,g.NotationUI.bind(entry,v,notationStates.get(v.id),{draw:editor=>draw(entry.querySelector('canvas'),v,editor),message:notify,pending:value=>{pending=value;}}));}});hydrate(host);
   }
   host.onclick=async e=>{
     const b=e.target.closest('[data-visual-action]');if(!b)return;e.preventDefault();e.stopPropagation();if(busy)return;
     const action=b.dataset.visualAction,i=Number(b.closest('[data-visual-index]')?.dataset.visualIndex),v=items[i];
     if(action==='photo'){if(canAdd())host.querySelector('[data-visual-file]').click();return;}
-    if(['4/4','3/4'].includes(action)){if(canAdd()){items.push({id:crypto.randomUUID(),kind:'staff',name:'Ma variation',meter:action,strokes:[]});render();}return;}
+    if(['4/4','3/4'].includes(action)){if(canAdd()){items.push({id:crypto.randomUUID(),kind:'staff',name:'Ma variation',meter:action,strokes:[],events:[],links:[]});render();}return;}
     if(action==='remove'){items.splice(i,1);render();}
     if(action==='undo')notationControllers.get(v.id).undo();
     if(action==='clear'&&confirm('Effacer les notes, liaisons et tracés de cette portée ?'))notationControllers.get(v.id).clear();
@@ -103,6 +106,7 @@ function section(){return '<section class="visual-editor wide" data-visual-edito
 function showForStage(form){const el=form.querySelector('[data-visual-editor]'),stage=form.querySelector('[name="stage"]');if(el&&stage)el.hidden=stage.value!=='variation'&&!form._hasVisuals?.();}
 document.addEventListener('change',e=>{if(e.target.matches('form [name="stage"]'))showForStage(e.target.form);});
 new MutationObserver(()=>{hydrate();}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-score-measure]');if(!b)return;e.preventDefault();const area=b.closest('[data-score-area]'),scroller=area.querySelector('[data-score-scroll]'),canvas=scroller.querySelector('canvas');const nativeWidth=Number(canvas.dataset.scoreWidth)||1200;const barWidth=(nativeWidth-170)/4;scroller.scrollTo({left:Number(b.dataset.scoreMeasure)===0?0:Math.max(0,(140+Number(b.dataset.scoreMeasure)*barWidth-28)*canvas.getBoundingClientRect().width/nativeWidth),behavior:'smooth'});});
 let openViewer;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-visual-open]');if(!b||!openViewer)return;e.preventDefault();const v=JSON.parse(b.dataset.visualOpen);openViewer(E(v.name),'Ta partition personnelle',`<div class="modal-body">${preview([v],false)}</div>`,true);document.querySelector('#modal').classList.add('visual-viewer');});
 g.VariationVisuals={mount,read,section,preview,showForStage,hydrate,draw,exportAssets,prepareAssets,putAll,hash,configure:({modal})=>{openViewer=modal;}};

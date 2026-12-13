@@ -42,3 +42,17 @@ test('ties preserve accidentals across a barline and reject an explicit pitch ch
  assert.throws(()=>N.replace(v,note('b',{bar:1,accidental:'natural'})));
  const other=staff({events:[note('c'),note('d',{tick:12,accidental:'sharp'})]});assert.throws(()=>N.link(other,'c','d','tie','wrong'));
 });
+test('existing symbolic scores gain space without rewriting pitches, rhythm or handwritten coordinates',()=>{
+ const v=staff({strokes:[[[150,100],[1170,120],[1200,120]]],events:[note('a',{duration:'eighth'}),note('b',{tick:6,duration:'eighth'})]});
+ const old=JSON.stringify(v);assert.equal(N.width(v),2400);assert.ok(N.position(v.events[1],v).x-N.position(v.events[0],v).x>60);assert.equal(JSON.stringify(v),old);
+ for(const x of [0,140,150,650,1170,1200])assert.ok(Math.abs(N.legacyX(N.displayX(x,v),v)-x)<.00001);
+ assert.equal(N.width(staff()),1200);
+});
+test('moving an eighth note in a full bar can exchange two equal durations instead of deleting a note',()=>{
+ const v=staff({events:Array.from({length:8},(_,i)=>note('n'+i,{tick:i*6,step:i,duration:'eighth'}))});
+ N.move(v,'n0',{bar:0,tick:6,step:0});assert.equal(v.events.find(e=>e.id==='n0').tick,6);assert.equal(v.events.find(e=>e.id==='n1').tick,0);assert.equal(v.events.length,8);N.validate(v);
+});
+test('vertical movement of a tied eighth and quarter keeps both pitches and the tie consistent',()=>{
+ const v=staff({events:[note('eighth',{tick:30,duration:'eighth'}),note('quarter',{tick:36})]});N.link(v,'eighth','quarter','tie','tie-1');
+ N.move(v,'eighth',{step:5});assert.equal(v.events[0].step,5);assert.equal(v.events[1].step,5);assert.equal(v.links.length,1);N.validate(v);
+});

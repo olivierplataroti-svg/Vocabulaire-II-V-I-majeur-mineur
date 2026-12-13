@@ -31,4 +31,9 @@ html[data-theme=dark] .sidebar{background:linear-gradient(165deg,#35223e,#49304f
 .notation-options .check{min-height:44px}.notation-counts{display:flex;flex-wrap:wrap;gap:8px;font-size:.75rem;color:var(--muted);margin:8px 0}
 .notation-counts span{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
 .notation-help{min-height:2em}.visual-item:has([data-not-mode]:focus-within){outline:1px solid var(--line)}
+.notation-shortcuts,.notation-selection,.score-navigation{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.notation-shortcuts .chosen{background:#805190;color:#fff}.notation-selection>span,.score-navigation>span{font-size:.85rem;color:var(--muted)}
+.visual-canvas-scroll{min-width:0;max-width:100%;scrollbar-width:auto;scrollbar-color:#ad86bf #f6eef9}
+.visual-canvas-scroll canvas{max-width:none;flex:none}.visual-preview canvas{touch-action:pan-x pan-y}.visual-preview .visual-canvas-scroll{margin-bottom:8px}
+.visual-canvas-scroll::-webkit-scrollbar{height:14px}.visual-canvas-scroll::-webkit-scrollbar-track{background:#f6eef9}.visual-canvas-scroll::-webkit-scrollbar-thumb{background:#ad86bf;border:3px solid #f6eef9;border-radius:8px}
 @media(max-width:600px){.notation-durations button{flex:1}.notation-modes>label{width:100%}.notation-modes select{width:100%}}

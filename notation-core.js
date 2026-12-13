@@ -2,6 +2,11 @@
 const DURATIONS={whole:48,half:24,quarter:12,eighth:6};
 const LABELS={whole:'Ronde',half:'Blanche',quarter:'Noire',eighth:'Croche'};
 const GEOMETRY={top:118,gap:24,bottom:214,first:140,end:1170,barWidth:257.5};
+const WIDE={...GEOMETRY,end:2370,barWidth:557.5};
+const geometry=v=>Array.isArray(v.events)?WIDE:GEOMETRY;
+const width=v=>geometry(v).end+30;
+function displayX(x,v){const g=geometry(v);return x<140?x:x>GEOMETRY.end?g.end+(x-GEOMETRY.end):140+(x-140)*g.barWidth/GEOMETRY.barWidth;}
+function legacyX(x,v){const g=geometry(v);return x<140?x:x>g.end?GEOMETRY.end+(x-g.end):140+(x-140)*GEOMETRY.barWidth/g.barWidth;}
 const capacity=v=>v.meter==='3/4'?36:48;
 const duration=(e,v)=>e.type==='rest'&&e.duration==='whole'?capacity(v):e.triplet?4:DURATIONS[e.duration]*(e.dotted?1.5:1);
 const absolute=(e,v)=>e.bar*capacity(v)+e.tick;
@@ -13,11 +18,11 @@ function accidentalAt(e,v,seen=new Set()){
   const tie=(v.links||[]).find(l=>l.type==='tie'&&l.to===e.id),from=tie&&(v.events||[]).find(n=>n.id===tie.from);
   return from?accidentalAt(from,v,seen):'';
 }
-function position(e,v){const left=GEOMETRY.first+e.bar*GEOMETRY.barWidth;return {x:e.type==='rest'&&e.duration==='whole'?left+GEOMETRY.barWidth/2:left+32+e.tick/capacity(v)*(GEOMETRY.barWidth-58),y:GEOMETRY.bottom-e.step*12};}
+function position(e,v){const g=geometry(v),left=g.first+e.bar*g.barWidth;return {x:e.type==='rest'&&e.duration==='whole'?left+g.barWidth/2:left+32+e.tick/capacity(v)*(g.barWidth-58),y:g.bottom-e.step*12};}
 function snap(x,y,v,tool={}){
-  const bar=Math.max(0,Math.min(3,Math.floor((x-GEOMETRY.first)/GEOMETRY.barWidth))),left=GEOMETRY.first+bar*GEOMETRY.barWidth;
+  const g=geometry(v),bar=Math.max(0,Math.min(3,Math.floor((x-g.first)/g.barWidth))),left=g.first+bar*g.barWidth;
   const grid=tool.triplet?4:6;
-  const tick=tool.duration==='whole'?0:Math.max(0,Math.min(capacity(v)-grid,Math.round((x-left-32)/(GEOMETRY.barWidth-58)*capacity(v)/grid)*grid));
+  const tick=tool.duration==='whole'?0:Math.max(0,Math.min(capacity(v)-grid,Math.round((x-left-32)/(g.barWidth-58)*capacity(v)/grid)*grid));
   return {bar,tick,step:Math.max(-4,Math.min(14,Math.round((GEOMETRY.bottom-y)/12)))};
 }
 function validate(v){
@@ -41,6 +46,16 @@ function validate(v){
   return v;
 }
 function replace(v,event){const candidate={...v,events:(v.events||[]).filter(e=>e.id!==event.id).concat(event)};validate(candidate);v.events=candidate.events;return event;}
+function move(v,id,target){
+  const before=(v.events||[]).find(e=>e.id===id);if(!before)throw Error('Choisis une note à déplacer.');
+  const changed={...before,...target},events=v.events.map(e=>({...e}));
+  const occupant=events.find(e=>e.id!==id&&e.bar===changed.bar&&e.tick===changed.tick);
+  if(occupant&&duration(occupant,v)===duration(before,v)){occupant.bar=before.bar;occupant.tick=before.tick;}
+  Object.assign(events.find(e=>e.id===id),changed);
+  // Moving a tied pitch vertically keeps the prolongation intact.
+  if(changed.step!==before.step){const connected=new Set([id]);let added=true;while(added){added=false;for(const l of v.links||[])if(l.type==='tie'&&(connected.has(l.from)||connected.has(l.to))){for(const end of [l.from,l.to])if(!connected.has(end)){connected.add(end);added=true;}}}for(const e of events)if(connected.has(e.id))e.step=changed.step;}
+  validate({...v,events});v.events=events;return changed;
+}
 function remove(v,id){v.events=(v.events||[]).filter(e=>e.id!==id);v.links=(v.links||[]).filter(l=>l.from!==id&&l.to!==id);}
 function link(v,from,to,type,id){
   const events=v.events||[];let a=events.find(e=>e.id===from),b=events.find(e=>e.id===to);if(!a||!b)throw Error('Choisis deux notes sur la portée.');
@@ -49,7 +64,7 @@ function link(v,from,to,type,id){
   const links=existing?v.links.filter(l=>l.id!==existing.id):[...(v.links||[]),{id,from:a.id,to:b.id,type}];
   validate({...v,links});v.links=links;
 }
-function hit(v,x,y){let best=null,distance=32;for(const e of v.events||[]){const p=position(e,v),d=Math.hypot(p.x-x,p.y-y);if(d<distance){best=e;distance=d;}}return best;}
+function hit(v,x,y){let best=null,distance=30;for(const e of v.events||[]){const p=position(e,v),head=Math.hypot(p.x-x,p.y-y),stem=e.type==='note'&&e.duration!=='whole'&&Math.abs(y-p.y)<82?Math.abs(p.x-x)+14:Infinity,d=Math.min(head,stem);if(d<distance){best=e;distance=d;}}return best;}
 function pitch(e){const names=['Mi','Fa','Sol','La','Si','Do','Ré'];return names[((e.step%7)+7)%7]+({'sharp':'♯','flat':'♭','natural':'♮'}[e.accidental]||'');}
-const api={DURATIONS,LABELS,GEOMETRY,capacity,duration,absolute,position,snap,validate,replace,remove,link,hit,pitch};g.NotationCore=api;if(typeof module!=='undefined')module.exports=api;
+const api={DURATIONS,LABELS,GEOMETRY,geometry,width,displayX,legacyX,capacity,duration,absolute,position,snap,validate,replace,move,remove,link,hit,pitch};g.NotationCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
